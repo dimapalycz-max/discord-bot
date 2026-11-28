@@ -244,6 +244,10 @@ async def slash_ask(
     except gemini_ai.GeminiError as exc:
         await interaction.followup.send(f"❌ {exc}")
         return
+    except Exception as exc:  # любая неожиданная ошибка — не оставляем "думает..."
+        print(f"⚠️  /ask error: {exc!r}")
+        await interaction.followup.send("❌ Something went wrong while asking Gemini.")
+        return
 
     header = f"**{interaction.user.display_name}:** {question}\n\n"
     chunks = []

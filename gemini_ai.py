@@ -46,7 +46,7 @@ async def ask(prompt: str) -> str:
         "generationConfig": {"maxOutputTokens": 2048},
     }
     headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
-    timeout = aiohttp.ClientTimeout(total=60)
+    timeout = aiohttp.ClientTimeout(total=25)
 
     last_error = "unknown error"
     async with aiohttp.ClientSession(timeout=timeout) as session:
@@ -58,16 +58,18 @@ async def ask(prompt: str) -> str:
                     data = await resp.json(content_type=None)
                     status = resp.status
             except (aiohttp.ClientError, TimeoutError) as exc:
-                last_error = f"network error: {exc}"
+                last_error = f"{model}: network error/timeout: {exc!r}"
+                print(f"⚠️  Gemini {last_error}")
                 continue
 
             if status == 200:
                 return _extract_text(data)
 
             err = (data or {}).get("error", {}) if isinstance(data, dict) else {}
-            last_error = f"{status}: {err.get('message', 'request failed')}"
-            if status == 404:
-                continue  # модель не найдена — пробуем следующую
+            last_error = f"{model}: {status}: {err.get('message', 'request failed')}"
+            print(f"⚠️  Gemini {last_error}")
+            if status in (404, 503):
+                continue  # модель не найдена/перегружена — пробуем следующую
             if status == 429:
                 raise GeminiError("Лимит запросов к Gemini исчерпан. Попробуйте позже.")
             if status in (400, 403) and "API key" in err.get("message", ""):
