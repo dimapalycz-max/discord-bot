@@ -3,6 +3,9 @@
 import hashlib
 import json
 import os
+import sys
+import threading
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -24,6 +27,8 @@ _secret_seed = os.getenv("FLASK_SECRET_KEY") or (
     os.getenv("DISCORD_TOKEN", "dev-secret") + "::dashboard"
 )
 app.secret_key = hashlib.sha256(_secret_seed.encode("utf-8")).hexdigest()
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"  # защита от CSRF
+app.config["SESSION_COOKIE_HTTPONLY"] = True
 
 DISCORD_API = "https://discord.com/api/v10"
 
@@ -284,6 +289,34 @@ def api_save_settings():
     settings = {k: v for k, v in data.items() if k in allowed}
     cfg.save(settings)
     return jsonify({"success": True, "message": "Настройки сохранены ✅"})
+
+
+def _restart_process():
+    """Перезапускает весь процесс (бот + сайт) на месте."""
+    time.sleep(1.5)  # даём ответу уйти в браузер
+    print("🔄  Перезапуск по запросу из дашборда...", flush=True)
+    try:
+        sys.stdout.flush()
+    except Exception:
+        pass
+    os.execv(sys.executable, [sys.executable] + sys.argv)
+
+
+@app.route("/api/restart", methods=["POST"])
+def api_restart():
+    user = session.get("user")
+    if not user:
+        return jsonify({"success": False, "message": "Требуется вход через Discord"}), 401
+
+    owner_id = shared_state.get().get("owner_id")
+    if not owner_id or str(user["id"]) != str(owner_id):
+        return jsonify({"success": False, "message": "Только владелец бота может его перезапускать"}), 403
+
+    if request.headers.get("X-Requested-With") != "dashboard":
+        return jsonify({"success": False, "message": "Неверный запрос"}), 400
+
+    threading.Thread(target=_restart_process, daemon=True).start()
+    return jsonify({"success": True, "message": "Перезапуск... 🔄"})
 
 
 @app.route("/health")

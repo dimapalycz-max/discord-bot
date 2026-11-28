@@ -316,6 +316,45 @@ async function saveSettings() {
   }
 }
 
+async function restartBot() {
+  if (!confirm('Перезапустить бота? Он будет офлайн около 10–30 секунд.')) return;
+  const btn = document.getElementById('restart-btn');
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/restart', {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'dashboard' },
+    });
+    const d = await r.json();
+    if (!d.success) {
+      showToast('❌ ' + d.message, true);
+      btn.disabled = false;
+      return;
+    }
+    showToast('🔄 Перезапуск... страница обновится сама');
+    // ждём, пока сайт снова ответит, и обновляем страницу
+    let tries = 0;
+    const timer = setInterval(async () => {
+      tries++;
+      try {
+        const h = await fetch('/health', { cache: 'no-store' });
+        if (h.ok && tries > 2) {
+          clearInterval(timer);
+          location.reload();
+        }
+      } catch (_) { /* сервер ещё поднимается */ }
+      if (tries > 60) {
+        clearInterval(timer);
+        btn.disabled = false;
+        showToast('⚠️ Сайт не ответил, обновите страницу вручную', true);
+      }
+    }, 2000);
+  } catch (e) {
+    showToast('❌ Ошибка соединения', true);
+    btn.disabled = false;
+  }
+}
+
 async function saveServerSettings() {
   if (!selectedGuildId) {
     showToast('❌ Сначала выберите сервер', true);
