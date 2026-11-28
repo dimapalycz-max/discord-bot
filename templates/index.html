@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Bot Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<!-- ══ Login Gate (показывается, пока пользователь не вошёл через Discord) ══ -->
+<div id="login-gate" class="login-gate" style="display:flex">
+  <div class="login-card">
+    <div class="login-logo">🤖</div>
+    <h1>Панель управления ботом</h1>
+    <p>Для просмотра серверов и настройки бота войдите через свой аккаунт Discord. Вы увидите только те серверы, на которых у вас есть права администратора или управления сервером.</p>
+    <button class="btn-discord btn-discord-lg" onclick="handleDiscordLogin()">
+      Войти через Discord
+    </button>
+    <div id="login-error" class="login-error" style="display:none"></div>
+  </div>
+</div>
+
+<!-- ══ Sidebar ══ -->
+<aside class="sidebar" id="app-sidebar" style="display:none">
+  <div class="sidebar-brand">
+    <div class="brand-avatar" id="sidebar-avatar">🤖</div>
+    <div class="brand-info">
+      <div class="brand-name" id="sidebar-name">Загрузка...</div>
+      <div class="brand-status">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-label">Офлайн</span>
+      </div>
+    </div>
+  </div>
+
+  <nav class="sidebar-nav">
+    <a class="nav-item active" href="#stats">📊 Статистика и Серверы</a>
+    <a class="nav-item" href="#bot-settings">⚙️ Настройки бота</a>
+    <a class="nav-item" href="#welcome">👋 Приветствие</a>
+    <a class="nav-item" href="#autorole">🎭 Автороль</a>
+    <a class="nav-item" href="#permissions">🛡️ Возможности и права</a>
+    <a class="nav-item" href="#commands">📋 Команды</a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="footer-label">Bot Dashboard</div>
+    <div class="footer-counter">Обновление через <span id="countdown">10</span>с</div>
+  </div>
+</aside>
+
+<!-- ══ Main ══ -->
+<main class="main" id="app-main" style="display:none">
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-title">Панель управления</div>
+      <select id="server-select" class="server-select" onchange="selectServer(this.value)" title="Выбрать сервер">
+        <option value="">Поиск серверов...</option>
+      </select>
+    </div>
+
+    <div class="topbar-right">
+      <div id="auth-area" class="auth-area">
+        <button class="btn-discord" onclick="handleDiscordLogin()">Войти через Discord</button>
+      </div>
+      <span class="update-time" id="update-time">—</span>
+      <button class="btn-icon" onclick="refresh()" title="Обновить">↻</button>
+    </div>
+  </header>
+
+  <!-- OAuth2 setup banner (hidden if configured or dismissed) -->
+  <div id="oauth-banner" class="oauth-banner" style="display:none">
+    <div class="oauth-banner-content">
+      <strong>🔐 Как включить вход через аккаунт Discord:</strong>
+      <ol>
+        <li>Открой <a href="https://discord.com/developers/applications" target="_blank" rel="noopener">Discord Developer Portal</a> → выбери бота → раздел <b>OAuth2</b>.</li>
+        <li>В <b>Redirects</b> добавь URL: <code id="redirect-uri-code">http://localhost:8080/callback</code> и нажми <b>Save Changes</b>.</li>
+        <li>Скопируй <b>Client Secret</b> (нажми <i>Reset Secret</i>) и добавь в файл <code>.env</code> строчку:<br>
+          <code>DISCORD_CLIENT_SECRET=твой_секрет</code>, затем перезапусти бота.
+        </li>
+      </ol>
+    </div>
+    <button class="btn-close-banner" onclick="document.getElementById('oauth-banner').style.display='none'">✕</button>
+  </div>
+
+  <!-- Stats & Servers -->
+  <section id="stats" class="section">
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-icon">🟢</div>
+        <div class="stat-body">
+          <div class="stat-val" id="sv-status">—</div>
+          <div class="stat-lbl">Статус</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🏠</div>
+        <div class="stat-body">
+          <div class="stat-val" id="sv-servers">—</div>
+          <div class="stat-lbl">Серверов</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">⚡</div>
+        <div class="stat-body">
+          <div class="stat-val" id="sv-ping">— мс</div>
+          <div class="stat-lbl">Пинг</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">⏱️</div>
+        <div class="stat-body">
+          <div class="stat-val" id="sv-uptime">—</div>
+          <div class="stat-lbl">Аптайм</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="section-header-row" style="margin-top:20px">
+      <div class="section-title" style="margin-bottom:0">🌐 Серверы с ботом</div>
+      <a id="invite-link" class="btn-link" href="#" target="_blank" rel="noopener">+ Добавить бота на сервер</a>
+    </div>
+    <div id="servers-grid" class="servers-grid">
+      <div class="empty-card">Поиск серверов...</div>
+    </div>
+  </section>
+
+  <!-- Bot Settings (Global) -->
+  <section id="bot-settings" class="section">
+    <div class="section-title">⚙️ Настройки бота (общие)</div>
+    <div class="card">
+      <div class="form-row">
+        <div class="form-col">
+          <label class="lbl">Префикс команд</label>
+          <input id="f-prefix" class="inp" type="text" maxlength="5" placeholder="!">
+          <div class="hint">Пример: <code id="prefix-preview">!ping</code></div>
+        </div>
+        <div class="form-col">
+          <label class="lbl">Статус бота</label>
+          <select id="f-status" class="inp">
+            <option value="online">🟢 Онлайн</option>
+            <option value="idle">🟡 Не активен</option>
+            <option value="dnd">🔴 Не беспокоить</option>
+            <option value="invisible">⚫ Невидимый</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-col">
+          <label class="lbl">Тип активности</label>
+          <select id="f-activity-type" class="inp">
+            <option value="playing">🎮 Играет в</option>
+            <option value="watching">👁️ Смотрит</option>
+            <option value="listening">🎵 Слушает</option>
+            <option value="competing">🏆 Соревнуется в</option>
+          </select>
+        </div>
+        <div class="form-col">
+          <label class="lbl">Текст активности</label>
+          <input id="f-activity-text" class="inp" type="text" placeholder="!помощь | Мой бот">
+        </div>
+      </div>
+      <div class="activity-preview">
+        Превью статуса: <strong id="act-preview">🎮 Играет в !помощь</strong>
+      </div>
+      <div class="card-actions">
+        <span class="save-note">⏱ Статус/активность применяются за ~15 сек.</span>
+        <button class="btn-save" id="save-btn" onclick="saveSettings()">💾 Сохранить общие настройки</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Welcome (Per-server) -->
+  <section id="welcome" class="section">
+    <div class="section-title">👋 Приветственное сообщение <span class="srv-badge" id="welcome-srv-badge"></span></div>
+    <div class="card">
+      <div class="toggle-row">
+        <div class="toggle-desc">
+          <div class="toggle-title">Включить приветствие</div>
+          <div class="toggle-sub">Бот отправит сообщение в системный канал, когда кто-то заходит на сервер</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="f-welcome-on" checked>
+          <span class="thumb"></span>
+        </label>
+      </div>
+
+      <div id="welcome-body">
+        <div class="form-col full" style="margin-top:16px">
+          <label class="lbl">Текст приветствия</label>
+          <textarea id="f-welcome-msg" class="inp" rows="3"
+            placeholder="👋 Добро пожаловать, {user}! Рады видеть тебя на {server}!"></textarea>
+          <div class="hint">
+            <code>{user}</code> — упоминание &nbsp;•&nbsp; <code>{server}</code> — название сервера
+          </div>
+        </div>
+        <div class="preview-block">
+          <div class="preview-label">▶ Предпросмотр</div>
+          <div class="preview-text" id="welcome-preview">
+            👋 Добро пожаловать, <b>@Пользователь</b>! Рады видеть тебя на <b>МойСервер</b>!
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Autorole (Per-server) -->
+  <section id="autorole" class="section">
+    <div class="section-title">🎭 Автороль при входе <span class="srv-badge" id="autorole-srv-badge"></span></div>
+    <div class="card">
+      <div class="toggle-row">
+        <div class="toggle-desc">
+          <div class="toggle-title">Выдавать роль автоматически</div>
+          <div class="toggle-sub">Когда новый участник заходит на сервер, бот автоматически выдаст ему выбранную роль</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="f-autorole-on">
+          <span class="thumb"></span>
+        </label>
+      </div>
+
+      <div id="autorole-body" style="margin-top:16px">
+        <div class="form-col full">
+          <label class="lbl">Роль для выдачи</label>
+          <select id="f-autorole-id" class="inp">
+            <option value="">— Выберите сервер и роль —</option>
+          </select>
+          <div id="autorole-warning" class="warning-box" style="display:none"></div>
+          <div class="hint">
+            Важно: роль бота в настройках сервера должна быть <b>выше</b> выдаваемой роли, а у бота должно быть право <code>Manage Roles</code>.
+          </div>
+        </div>
+      </div>
+
+      <div class="card-actions">
+        <span class="save-note">Применяется мгновенно для выбранного сервера</span>
+        <button class="btn-save" id="save-srv-btn" onclick="saveServerSettings()">💾 Сохранить настройки сервера</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features & Permissions -->
+  <section id="permissions" class="section">
+    <div class="section-title">🛡️ Возможности и права бота <span class="srv-badge" id="perm-srv-badge"></span></div>
+    <div class="two-col">
+      <div class="card">
+        <div class="sub-title">Права на сервере</div>
+        <div id="perms-list" class="perms-list">
+          <div class="empty-text">Выберите сервер, чтобы увидеть права бота</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="sub-title">Возможности бота</div>
+        <div id="features-list" class="features-list">
+          <div class="feature-item">
+            <span class="feat-icon">👋</span>
+            <div>
+              <div class="feat-name">Автоприветствие</div>
+              <div class="feat-desc">Приветствует новых участников в системном канале</div>
+            </div>
+            <span class="badge ok">Готово</span>
+          </div>
+          <div class="feature-item">
+            <span class="feat-icon">🎭</span>
+            <div>
+              <div class="feat-name">Автороль</div>
+              <div class="feat-desc">Выдаёт выбранную роль сразу при заходе на сервер</div>
+            </div>
+            <span class="badge" id="feat-autorole-badge">Требует Manage Roles</span>
+          </div>
+          <div class="feature-item">
+            <span class="feat-icon">🧹</span>
+            <div>
+              <div class="feat-name">Модерация сообщений</div>
+              <div class="feat-desc">Команда <code>/очистить N</code> удаляет сообщения</div>
+            </div>
+            <span class="badge" id="feat-clear-badge">Требует Manage Messages</span>
+          </div>
+          <div class="feature-item">
+            <span class="feat-icon">⚡</span>
+            <div>
+              <div class="feat-name">Slash-команды</div>
+              <div class="feat-desc">Все команды работают через <code>/</code> в интерфейсе Discord</div>
+            </div>
+            <span class="badge ok">Активно</span>
+          </div>
+          <div class="feature-item">
+            <span class="feat-icon">🌐</span>
+            <div>
+              <div class="feat-name">Веб-панель и Keep-Alive</div>
+              <div class="feat-desc">Настройка бота через браузер и поддержка 24/7</div>
+            </div>
+            <span class="badge ok">Активно</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Commands -->
+  <section id="commands" class="section">
+    <div class="section-title">📋 Slash-команды (/)</div>
+    <div class="card">
+      <div class="cmd-grid">
+        <div class="cmd-item">
+          <span class="cmd-code slash-cmd">/привет</span>
+          <span class="cmd-info">Поздороваться с ботом</span>
+        </div>
+        <div class="cmd-item">
+          <span class="cmd-code slash-cmd">/ping</span>
+          <span class="cmd-info">Задержка бота</span>
+        </div>
+        <div class="cmd-item">
+          <span class="cmd-code slash-cmd">/say [текст]</span>
+          <span class="cmd-info">Бот повторяет ваше сообщение</span>
+        </div>
+        <div class="cmd-item">
+          <span class="cmd-code slash-cmd">/инфо</span>
+          <span class="cmd-info">Информация о сервере</span>
+        </div>
+        <div class="cmd-item">
+          <span class="cmd-code slash-cmd">/профиль [@участник]</span>
+          <span class="cmd-info">Профиль участника</span>
+        </div>
+        <div class="cmd-item">
+          <span class="cmd-code slash-cmd">/очистить [количество]</span>
+          <span class="cmd-info">Удалить N сообщений (нужны права Manage Messages)</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Toast -->
+<div id="toast" class="toast"></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "prefix": "!",
+  "activity_type": "playing",
+  "activity_text": "!помощь | Мой Discord Бот",
+  "status": "online",
+  "welcome": {
+    "enabled": true,
+    "message": "👋 Добро пожаловать, {user}! Рады тебя видеть на сервере {server}! 🎉"
+  },
+  "servers": {
+    "1569470741529763984": {
+      "welcome_enabled": true,
+      "welcome_message": "👋 Добро пожаловать, {user}! Рады тебя видеть на сервере {server}! 🎉",
+      "autorole_enabled": true,
+      "autorole_id": "1569471838449573959"
+    }
+  }
+}
