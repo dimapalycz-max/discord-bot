@@ -18,7 +18,7 @@ DEFAULT_SERVER = {
 DEFAULT = {
     "prefix": "!",
     "activity_type": "playing",
-    "activity_text": "!помощь | Мой Discord Бот",
+    "activity_text": "/help | My Discord Bot",
     "status": "online",
     "welcome": {
         "enabled": True,

@@ -109,7 +109,7 @@ async def apply_config():
 
     status   = status_map.get(conf.get("status", "online"), discord.Status.online)
     act_type = act_map.get(conf.get("activity_type", "playing"), discord.ActivityType.playing)
-    act_text = conf.get("activity_text", "!помощь")
+    act_text = conf.get("activity_text", "/help")
 
     await bot.change_presence(
         status=status,
@@ -207,85 +207,103 @@ async def before_loops():
     await bot.wait_until_ready()
 
 
-# ─── Prefix-команды ───
+# ─── Slash commands (all in English) ───
 
-@bot.command(name="привет", aliases=["hello", "hi"])
-async def hello(ctx: commands.Context):
-    """Поздоровается с пользователем."""
-    await ctx.reply(f"Привет, {ctx.author.mention}! 👋")
-
-
-@bot.command(name="ping")
-async def ping(ctx: commands.Context):
-    """Задержка бота."""
-    await ctx.reply(f"🏓 Pong!  Задержка: **{round(bot.latency * 1000)} мс**")
-
-
-@bot.command(name="очистить", aliases=["clear", "purge"])
-@commands.has_permissions(manage_messages=True)
-async def clear(ctx: commands.Context, n: int = 5):
-    """Удаляет последние N сообщений."""
-    await ctx.channel.purge(limit=n + 1)
-    msg = await ctx.send(f"🗑️ Удалено **{n}** сообщений.")
-    await msg.delete(delay=4)
+@bot.tree.command(name="help", description="Show the list of commands")
+async def slash_help(interaction: discord.Interaction):
+    embed = discord.Embed(title="📋 Commands", color=discord.Color.blurple())
+    embed.add_field(name="/help", value="Show this list", inline=False)
+    embed.add_field(name="/ping", value="Bot latency", inline=False)
+    embed.add_field(name="/hello", value="Say hello to the bot", inline=False)
+    embed.add_field(name="/say <text>", value="Bot repeats your message", inline=False)
+    embed.add_field(name="/info", value="Server information", inline=False)
+    embed.add_field(name="/profile [member]", value="Member profile", inline=False)
+    embed.add_field(name="/clear <amount>", value="Delete messages (needs Manage Messages)", inline=False)
+    await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
-@bot.command(name="инфо", aliases=["info", "serverinfo"])
-async def server_info(ctx: commands.Context):
-    """Информация о сервере."""
-    g = ctx.guild
-    embed = discord.Embed(title=f"ℹ️ {g.name}", color=discord.Color.blurple())
-    if g.icon:
-        embed.set_thumbnail(url=g.icon.url)
-    embed.add_field(name="👑 Владелец",   value=g.owner.mention, inline=True)
-    embed.add_field(name="👥 Участников", value=g.member_count,  inline=True)
-    embed.add_field(name="💬 Каналов",    value=len(g.channels),  inline=True)
-    embed.add_field(name="🎭 Ролей",      value=len(g.roles),     inline=True)
-    embed.add_field(name="📅 Создан",     value=g.created_at.strftime("%d.%m.%Y"), inline=True)
-    await ctx.send(embed=embed)
-
-
-@bot.command(name="профиль", aliases=["profile", "user"])
-async def profile(ctx: commands.Context, member: discord.Member = None):
-    """Профиль участника."""
-    member = member or ctx.author
-    embed = discord.Embed(title=f"👤 {member.display_name}", color=member.color)
-    embed.set_thumbnail(url=member.display_avatar.url)
-    embed.add_field(name="🏷️ Тег",  value=str(member), inline=True)
-    embed.add_field(name="🆔 ID",   value=member.id,    inline=True)
-    embed.add_field(name="📅 На сервере с",   value=member.joined_at.strftime("%d.%m.%Y"), inline=False)
-    embed.add_field(name="🎂 Аккаунт создан", value=member.created_at.strftime("%d.%m.%Y"), inline=False)
-    if member.top_role.name != "@everyone":
-        embed.add_field(name="🎭 Роль", value=member.top_role.mention, inline=True)
-    await ctx.send(embed=embed)
-
-
-# ─── Slash-команды ───
-
-@bot.tree.command(name="ping", description="Показывает задержку бота")
+@bot.tree.command(name="ping", description="Show the bot latency")
 async def slash_ping(interaction: discord.Interaction):
     await interaction.response.send_message(
-        f"🏓 Pong!  Задержка: **{round(bot.latency * 1000)} мс**"
+        f"🏓 Pong!  Latency: **{round(bot.latency * 1000)} ms**"
     )
 
 
-@bot.tree.command(name="say", description="Бот повторяет ваше сообщение")
-async def slash_say(interaction: discord.Interaction, текст: str):
-    await interaction.response.send_message(текст)
+@bot.tree.command(name="hello", description="Say hello to the bot")
+async def slash_hello(interaction: discord.Interaction):
+    await interaction.response.send_message(f"Hello, {interaction.user.mention}! 👋")
 
 
-@bot.event
-async def on_command_error(ctx: commands.Context, error):
-    if isinstance(error, commands.MissingPermissions):
-        await ctx.reply("❌ У тебя нет прав для этой команды.")
-    elif isinstance(error, commands.CommandNotFound):
-        pass
-    elif isinstance(error, commands.MissingRequiredArgument):
-        await ctx.reply(f"❌ Не хватает аргумента: `{error.param.name}`")
-    elif isinstance(error, commands.BadArgument):
-        await ctx.reply("❌ Неверный аргумент.")
+@bot.tree.command(name="say", description="Make the bot repeat your message")
+@app_commands.describe(text="The text the bot should send")
+async def slash_say(interaction: discord.Interaction, text: str):
+    await interaction.response.send_message(
+        text, allowed_mentions=discord.AllowedMentions.none()
+    )
+
+
+@bot.tree.command(name="clear", description="Delete the last N messages in this channel")
+@app_commands.describe(amount="How many messages to delete (1-100)")
+@app_commands.guild_only()
+@app_commands.checks.has_permissions(manage_messages=True)
+@app_commands.checks.bot_has_permissions(manage_messages=True)
+async def slash_clear(
+    interaction: discord.Interaction,
+    amount: app_commands.Range[int, 1, 100] = 5,
+):
+    await interaction.response.defer(ephemeral=True)
+    deleted = await interaction.channel.purge(limit=amount)
+    await interaction.followup.send(f"🗑️ Deleted **{len(deleted)}** messages.", ephemeral=True)
+
+
+@bot.tree.command(name="info", description="Show information about this server")
+@app_commands.guild_only()
+async def slash_info(interaction: discord.Interaction):
+    g = interaction.guild
+    embed = discord.Embed(title=f"ℹ️ {g.name}", color=discord.Color.blurple())
+    if g.icon:
+        embed.set_thumbnail(url=g.icon.url)
+    owner = g.owner.mention if g.owner else f"<@{g.owner_id}>"
+    embed.add_field(name="👑 Owner",    value=owner,            inline=True)
+    embed.add_field(name="👥 Members",  value=g.member_count,   inline=True)
+    embed.add_field(name="💬 Channels", value=len(g.channels),  inline=True)
+    embed.add_field(name="🎭 Roles",    value=len(g.roles),     inline=True)
+    embed.add_field(name="📅 Created",  value=g.created_at.strftime("%d.%m.%Y"), inline=True)
+    await interaction.response.send_message(embed=embed)
+
+
+@bot.tree.command(name="profile", description="Show a member's profile")
+@app_commands.describe(member="The member to look up (default: you)")
+@app_commands.guild_only()
+async def slash_profile(interaction: discord.Interaction, member: discord.Member | None = None):
+    member = member or interaction.user
+    embed = discord.Embed(title=f"👤 {member.display_name}", color=member.color)
+    embed.set_thumbnail(url=member.display_avatar.url)
+    embed.add_field(name="🏷️ Tag", value=str(member), inline=True)
+    embed.add_field(name="🆔 ID",  value=member.id,    inline=True)
+    if member.joined_at:
+        embed.add_field(name="📅 Joined server", value=member.joined_at.strftime("%d.%m.%Y"), inline=False)
+    embed.add_field(name="🎂 Account created", value=member.created_at.strftime("%d.%m.%Y"), inline=False)
+    if member.top_role.name != "@everyone":
+        embed.add_field(name="🎭 Top role", value=member.top_role.mention, inline=True)
+    await interaction.response.send_message(embed=embed)
+
+
+@bot.tree.error
+async def on_app_command_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
+    if isinstance(error, app_commands.MissingPermissions):
+        msg = "❌ You don't have permission to use this command."
+    elif isinstance(error, app_commands.BotMissingPermissions):
+        msg = "❌ I don't have the required permissions for this command."
+    elif isinstance(error, app_commands.NoPrivateMessage):
+        msg = "❌ This command only works in a server."
     else:
-        raise error
+        print(f"⚠️  Command error: {error}")
+        msg = "❌ Something went wrong."
+    if interaction.response.is_done():
+        await interaction.followup.send(msg, ephemeral=True)
+    else:
+        await interaction.response.send_message(msg, ephemeral=True)
 
 
 if __name__ == "__main__":
