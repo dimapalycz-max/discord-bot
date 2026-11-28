@@ -158,11 +158,11 @@
         </div>
         <div class="form-col">
           <label class="lbl">Текст активности</label>
-          <input id="f-activity-text" class="inp" type="text" placeholder="!помощь | Мой бот">
+          <input id="f-activity-text" class="inp" type="text" placeholder="/help | My bot">
         </div>
       </div>
       <div class="activity-preview">
-        Превью статуса: <strong id="act-preview">🎮 Играет в !помощь</strong>
+        Превью статуса: <strong id="act-preview">🎮 Играет в /help</strong>
       </div>
       <div class="card-actions">
         <span class="save-note">⏱ Статус/активность применяются за ~15 сек.</span>
@@ -305,7 +305,15 @@
     <div class="card">
       <div class="cmd-grid">
         <div class="cmd-item">
-          <span class="cmd-code slash-cmd">/привет</span>
+          <span class="cmd-code slash-cmd">/help</span>
+          <span class="cmd-info">Список команд</span>
+        </div>
+        <div class="cmd-item">
+          <span class="cmd-code slash-cmd">/ask [question]</span>
+          <span class="cmd-info">Задать вопрос ИИ Google Gemini</span>
+        </div>
+        <div class="cmd-item">
+          <span class="cmd-code slash-cmd">/hello</span>
           <span class="cmd-info">Поздороваться с ботом</span>
         </div>
         <div class="cmd-item">
@@ -313,19 +321,19 @@
           <span class="cmd-info">Задержка бота</span>
         </div>
         <div class="cmd-item">
-          <span class="cmd-code slash-cmd">/say [текст]</span>
+          <span class="cmd-code slash-cmd">/say [text]</span>
           <span class="cmd-info">Бот повторяет ваше сообщение</span>
         </div>
         <div class="cmd-item">
-          <span class="cmd-code slash-cmd">/инфо</span>
+          <span class="cmd-code slash-cmd">/info</span>
           <span class="cmd-info">Информация о сервере</span>
         </div>
         <div class="cmd-item">
-          <span class="cmd-code slash-cmd">/профиль [@участник]</span>
+          <span class="cmd-code slash-cmd">/profile [member]</span>
           <span class="cmd-info">Профиль участника</span>
         </div>
         <div class="cmd-item">
-          <span class="cmd-code slash-cmd">/очистить [количество]</span>
+          <span class="cmd-code slash-cmd">/clear [amount]</span>
           <span class="cmd-info">Удалить N сообщений (нужны права Manage Messages)</span>
         </div>
       </div>

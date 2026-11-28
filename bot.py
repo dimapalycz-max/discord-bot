@@ -6,6 +6,8 @@ from discord import app_commands
 from discord.ext import commands, tasks
 from datetime import datetime, timezone
 
+import gemini_ai
+
 try:
     import shared_state
     import config as cfg
@@ -213,6 +215,7 @@ async def before_loops():
 async def slash_help(interaction: discord.Interaction):
     embed = discord.Embed(title="📋 Commands", color=discord.Color.blurple())
     embed.add_field(name="/help", value="Show this list", inline=False)
+    embed.add_field(name="/ask <question>", value="Ask Google Gemini AI", inline=False)
     embed.add_field(name="/ping", value="Bot latency", inline=False)
     embed.add_field(name="/hello", value="Say hello to the bot", inline=False)
     embed.add_field(name="/say <text>", value="Bot repeats your message", inline=False)
@@ -220,6 +223,37 @@ async def slash_help(interaction: discord.Interaction):
     embed.add_field(name="/profile [member]", value="Member profile", inline=False)
     embed.add_field(name="/clear <amount>", value="Delete messages (needs Manage Messages)", inline=False)
     await interaction.response.send_message(embed=embed, ephemeral=True)
+
+
+@bot.tree.command(name="ask", description="Ask Google Gemini AI a question")
+@app_commands.describe(question="Your question or message for the AI")
+@app_commands.checks.cooldown(1, 10.0, key=lambda i: i.user.id)
+async def slash_ask(
+    interaction: discord.Interaction,
+    question: app_commands.Range[str, 1, 1500],
+):
+    if not gemini_ai.has_key():
+        await interaction.response.send_message(
+            "❌ Gemini is not configured yet (GEMINI_API_KEY is missing).", ephemeral=True
+        )
+        return
+
+    await interaction.response.defer(thinking=True)
+    try:
+        answer = await gemini_ai.ask(question)
+    except gemini_ai.GeminiError as exc:
+        await interaction.followup.send(f"❌ {exc}")
+        return
+
+    header = f"**{interaction.user.display_name}:** {question}\n\n"
+    chunks = []
+    text = header + answer
+    while text:
+        chunks.append(text[:1900])
+        text = text[1900:]
+    none = discord.AllowedMentions.none()
+    for chunk in chunks[:3]:
+        await interaction.followup.send(chunk, allowed_mentions=none)
 
 
 @bot.tree.command(name="ping", description="Show the bot latency")
@@ -295,6 +329,8 @@ async def on_app_command_error(interaction: discord.Interaction, error: app_comm
         msg = "❌ You don't have permission to use this command."
     elif isinstance(error, app_commands.BotMissingPermissions):
         msg = "❌ I don't have the required permissions for this command."
+    elif isinstance(error, app_commands.CommandOnCooldown):
+        msg = f"⏳ Please wait {error.retry_after:.0f}s before using this command again."
     elif isinstance(error, app_commands.NoPrivateMessage):
         msg = "❌ This command only works in a server."
     else:
